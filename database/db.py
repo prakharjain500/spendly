@@ -1,9 +1,12 @@
 import os
 import sqlite3
+from datetime import date
 
 from werkzeug.security import generate_password_hash
 
 DB_PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "expense_tracker.db")
+
+CATEGORIES = ["Food", "Transport", "Bills", "Health", "Entertainment", "Shopping", "Other"]
 
 
 def get_db():
@@ -33,9 +36,9 @@ def init_db():
                 user_id     INTEGER NOT NULL,
                 amount      REAL NOT NULL CHECK (amount > 0),
                 category    TEXT NOT NULL,
-                description TEXT,
                 date        TEXT NOT NULL,
-                created_at  TEXT NOT NULL DEFAULT (datetime('now')),
+                description TEXT,
+                created_at TEXT NOT NULL DEFAULT (datetime('now')),
                 FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
             );
 
@@ -57,20 +60,28 @@ def seed_db():
 
         cur = conn.execute(
             "INSERT INTO users (name, email, password_hash) VALUES (?, ?, ?)",
-            ("Demo User", "demo@example.com", generate_password_hash("demo1234")),
+            ("Demo User", "demo@spendly.com", generate_password_hash("demo123")),
         )
         user_id = cur.lastrowid
 
+        # Spread across the current month; clamp to today so no date is in the future.
+        today = date.today()
+
+        def day(d):
+            return today.replace(day=min(d, today.day)).isoformat()
+
         expenses = [
-            (user_id, 12.50, "Food", "Lunch", "2026-11-01"),
-            (user_id, 45.00, "Transport", "Monthly bus pass", "2026-11-02"),
-            (user_id, 89.99, "Shopping", "Headphones", "2026-11-05"),
-            (user_id, 120.00, "Bills", "Electricity", "2026-11-10"),
-            (user_id, 25.00, "Entertainment", "Movie night", "2026-11-14"),
-            (user_id, 8.75, "Food", "Coffee and snack", "2026-11-20"),
+            (user_id, 12.50, "Food", day(1), "Lunch"),
+            (user_id, 45.00, "Transport", day(3), "Monthly bus pass"),
+            (user_id, 120.00, "Bills", day(6), "Electricity"),
+            (user_id, 30.00, "Health", day(9), "Pharmacy"),
+            (user_id, 25.00, "Entertainment", day(12), "Movie night"),
+            (user_id, 89.99, "Shopping", day(15), "Headphones"),
+            (user_id, 15.00, "Other", day(18), "Miscellaneous"),
+            (user_id, 8.75, "Food", day(21), "Coffee and snack"),
         ]
         conn.executemany(
-            "INSERT INTO expenses (user_id, amount, category, description, date) "
+            "INSERT INTO expenses (user_id, amount, category, date, description) "
             "VALUES (?, ?, ?, ?, ?)",
             expenses,
         )
